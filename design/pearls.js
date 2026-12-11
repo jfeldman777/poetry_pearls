@@ -235,6 +235,7 @@
       head.appendChild(linkBtn);
     });
 
+    var folded = {};
     var OP_ICON = {
       exclude: 'M6 6l12 12M18 6L6 18',
       up: 'M12 19V5M6 12l6-6 6 6',
@@ -399,8 +400,26 @@
       list.forEach(function (it, i) {
         var art = document.createElement('article');
         art.className = 'sel-poem';
+        var key = it.page + '#' + it.slug;
+        if (folded[key]) art.classList.add('folded');
         var head = document.createElement('div');
         head.className = 'sel-poem-head';
+        var fold = document.createElement('button');
+        fold.type = 'button';
+        fold.className = 'sel-fold';
+        fold.textContent = folded[key] ? '▸' : '▾';
+        fold.title = folded[key] ? 'Развернуть' : 'Свернуть';
+        fold.setAttribute('aria-label', fold.title);
+        fold.setAttribute('aria-expanded', folded[key] ? 'false' : 'true');
+        fold.addEventListener('click', function () {
+          var now = art.classList.toggle('folded');
+          folded[key] = now;
+          var label = now ? 'Развернуть' : 'Свернуть';
+          fold.title = label;
+          fold.setAttribute('aria-label', label);
+          fold.setAttribute('aria-expanded', String(!now));
+          fold.textContent = now ? '▸' : '▾';
+        });
         var h = document.createElement('h3');
         var link = document.createElement('a');
         link.href = it.page + '#' + it.slug;
@@ -413,6 +432,7 @@
         var ops = document.createElement('div');
         ops.className = 'sel-ops';
         appendOps(ops, i, list.length);
+        head.appendChild(fold);
         head.appendChild(h);
         head.appendChild(ops);
         art.appendChild(head);
