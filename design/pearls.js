@@ -235,6 +235,12 @@
       head.appendChild(linkBtn);
     });
 
+    var OP_ICON = {
+      exclude: 'M6 6l12 12M18 6L6 18',
+      up: 'M12 19V5M6 12l6-6 6 6',
+      down: 'M12 5v14M6 12l6 6 6-6'
+    };
+
     if (selPage) initPage();
     refresh(load());
     window.addEventListener('storage', function (e) { if (e.key === KEY) refresh(load()); });
@@ -250,8 +256,10 @@
       } catch (e) {}
       function setMode(m) {
         mode = m;
+        selPage.dataset.selMode = m;
         modeButtons.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === m)); });
         try { localStorage.setItem('pearls-sel-mode', m); } catch (e) {}
+        if (listEl) renderPage(load());
       }
       setMode(mode);
       modeButtons.forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.mode); }); });
@@ -352,10 +360,91 @@
       save(list);
     }
 
+    function opButton(kind, label, disabled, onClick) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sel-op';
+      b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + OP_ICON[kind] + '"/></svg>';
+      b.title = label;
+      b.setAttribute('aria-label', label);
+      b.disabled = disabled;
+      b.addEventListener('click', onClick);
+      return b;
+    }
+    function appendOps(parent, i, total) {
+      parent.appendChild(opButton('exclude', 'Исключить', false, function () {
+        var l = load();
+        l.splice(i, 1);
+        save(l);
+      }));
+      parent.appendChild(opButton('up', 'Вверх', i === 0, function () { move(i, i - 1); }));
+      parent.appendChild(opButton('down', 'Вниз', i === total - 1, function () { move(i, i + 1); }));
+    }
+    function shownParts(it) {
+      var mode = selPage.dataset.selMode || 'both';
+      var useRu = !!it.ru && (mode !== 'en' || !it.en);
+      var useEn = !!it.en && (mode !== 'ru' || !it.ru);
+      var parts = [];
+      if (useRu) parts.push({ label: 'Перевод', text: it.ru, credit: it.credit });
+      if (useEn) parts.push({ label: 'Оригинал', text: it.en, en: true });
+      return parts;
+    }
+
     function renderPage(list) {
       selPage.querySelector('.sel-count').textContent = list.length ? plural(list.length, 'стихотворение', 'стихотворения', 'стихотворений') : '';
       selPage.querySelector('.sel-empty').hidden = list.length > 0;
       selPage.querySelector('.sel-body').hidden = !list.length;
+      var read = selPage.querySelector('.sel-read');
+      read.textContent = '';
+      list.forEach(function (it, i) {
+        var art = document.createElement('article');
+        art.className = 'sel-poem';
+        var head = document.createElement('div');
+        head.className = 'sel-poem-head';
+        var h = document.createElement('h3');
+        var link = document.createElement('a');
+        link.href = it.page + '#' + it.slug;
+        link.textContent = (i + 1) + '. ' + (it.titleRu || it.titleEn);
+        var sub = document.createElement('span');
+        sub.className = 'sub';
+        sub.textContent = it.poetRu + (it.titleRu && it.titleEn && it.titleEn !== it.titleRu ? ' · ' + it.titleEn : '');
+        h.appendChild(link);
+        h.appendChild(sub);
+        var ops = document.createElement('div');
+        ops.className = 'sel-ops';
+        appendOps(ops, i, list.length);
+        head.appendChild(h);
+        head.appendChild(ops);
+        art.appendChild(head);
+        var parts = shownParts(it);
+        parts.forEach(function (part) {
+          var block = document.createElement('div');
+          block.className = 'block';
+          if (parts.length > 1) {
+            var lang = document.createElement('p');
+            lang.className = 'lang';
+            lang.textContent = part.label;
+            block.appendChild(lang);
+          }
+          var verse = document.createElement('div');
+          verse.className = 'verse' + (part.en ? ' en' : '');
+          part.text.split(/\n{2,}/).forEach(function (stanza) {
+            var p = document.createElement('p');
+            p.className = 'stanza';
+            p.textContent = stanza.trim();
+            verse.appendChild(p);
+          });
+          block.appendChild(verse);
+          if (part.credit) {
+            var credit = document.createElement('p');
+            credit.className = 'credit';
+            credit.textContent = part.credit;
+            block.appendChild(credit);
+          }
+          art.appendChild(block);
+        });
+        read.appendChild(art);
+      });
       listEl.textContent = '';
       list.forEach(function (it, i) {
         var li = document.createElement('li');
@@ -380,20 +469,7 @@
         li.appendChild(handle);
         li.appendChild(num);
         li.appendChild(text);
-        [['↑', 'Выше', i - 1, i === 0], ['↓', 'Ниже', i + 1, i === list.length - 1], ['✕', 'Убрать из подборки', -1, false]].forEach(function (op) {
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'sel-op';
-          b.textContent = op[0];
-          b.title = op[1];
-          b.setAttribute('aria-label', op[1]);
-          b.disabled = op[3];
-          b.addEventListener('click', function () {
-            if (op[2] >= 0) move(i, op[2]);
-            else { var l = load(); l.splice(i, 1); save(l); }
-          });
-          li.appendChild(b);
-        });
+        appendOps(li, i, list.length);
         listEl.appendChild(li);
       });
     }
