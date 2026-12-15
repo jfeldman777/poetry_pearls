@@ -163,9 +163,26 @@
     function load() {
       try { var v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; }
     }
-    function save(list) {
+    function writeLocal(list) {
       try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { alert('Не удалось сохранить подборку: ' + e.message); }
+    }
+    var selectionSync = null;
+    if (window.PoemVoice && PoemVoice.syncSelection) {
+      selectionSync = PoemVoice.syncSelection('pearls', {
+        loadLocal: load,
+        saveLocal: function (items) {
+          var list = (Array.isArray(items) ? items : []).filter(function (it) {
+            return it && typeof it.page === 'string' && typeof it.slug === 'string';
+          });
+          try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+        },
+        onChange: function () { refresh(load()); },
+      });
+    }
+    function save(list) {
+      writeLocal(list);
       refresh(list);
+      if (selectionSync) selectionSync.note(list);
     }
     function keyOf(item) { return item.page + '#' + item.slug; }
     function refresh(list) {
@@ -255,8 +272,26 @@
       down: 'M12 5v14M6 12l6 6 6-6'
     };
 
-    if (selPage) initPage();
+    if (selPage) {
+      initPage();
+      var syncStatus = document.createElement('p');
+      syncStatus.className = 'muted';
+      var syncBtn = document.createElement('button');
+      syncBtn.type = 'button';
+      syncBtn.className = 'chip sel-upload';
+      syncBtn.hidden = true;
+      syncBtn.textContent = 'Выгрузить подборку на сервер';
+      syncBtn.addEventListener('click', function () { if (selectionSync) selectionSync.upload(); });
+      var wrap = selPage.querySelector('.wrap');
+      if (wrap) wrap.insertBefore(syncStatus, wrap.firstChild);
+      if (wrap) wrap.insertBefore(syncBtn, wrap.firstChild);
+      if (selectionSync) {
+        selectionSync.setStatus(function (text) { syncStatus.textContent = text || ''; });
+        selectionSync.bind(syncBtn);
+      }
+    }
     refresh(load());
+    if (selectionSync) selectionSync.pull();
     window.addEventListener('storage', function (e) { if (e.key === KEY) refresh(load()); });
 
     function initPage() {
