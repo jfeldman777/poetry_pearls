@@ -233,7 +233,20 @@
         });
       });
       head.appendChild(linkBtn);
+      if (window.PoemVoice) head.insertAdjacentElement('afterend', PoemVoice.bar(pick.key));
     });
+    if (window.PoemVoice) {
+      document.querySelectorAll('ol.toc a[href^="#"]').forEach(function (a) {
+        var slug = decodeURIComponent(a.getAttribute('href').slice(1));
+        var article = document.getElementById(slug);
+        if (!article || !article.classList.contains('poem') || !article.querySelector('.verse')) return;
+        if (a.parentNode.querySelector('.voice-slot')) return;
+        var slot = document.createElement('span');
+        slot.className = 'voice-slot';
+        a.insertAdjacentElement('afterend', slot);
+        slot.appendChild(PoemVoice.play(page + '#' + slug));
+      });
+    }
 
     var folded = {};
     var OP_ICON = {
@@ -436,6 +449,7 @@
         head.appendChild(h);
         head.appendChild(ops);
         art.appendChild(head);
+        if (window.PoemVoice) art.appendChild(PoemVoice.bar(key));
         var parts = shownParts(it);
         parts.forEach(function (part) {
           var block = document.createElement('div');
@@ -482,9 +496,13 @@
         var a = document.createElement('a');
         a.href = it.page + '#' + it.slug;
         a.textContent = it.titleRu || it.titleEn;
+        var line = document.createElement('div');
+        line.className = 'voice-line';
+        line.appendChild(a);
+        if (window.PoemVoice) line.appendChild(PoemVoice.play(keyOf(it)));
         var small = document.createElement('small');
         small.textContent = it.poetRu + (it.titleRu && it.titleEn ? ' · ' + it.titleEn : '');
-        text.appendChild(a);
+        text.appendChild(line);
         text.appendChild(small);
         li.appendChild(handle);
         li.appendChild(num);
