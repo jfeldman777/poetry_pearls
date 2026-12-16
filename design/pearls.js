@@ -170,6 +170,7 @@
     if (window.PoemVoice && PoemVoice.syncSelection) {
       selectionSync = PoemVoice.syncSelection('pearls', {
         loadLocal: load,
+        key: function (it) { return it.page + '#' + it.slug; },
         saveLocal: function (items) {
           var list = (Array.isArray(items) ? items : []).filter(function (it) {
             return it && typeof it.page === 'string' && typeof it.slug === 'string';
@@ -276,6 +277,11 @@
       initPage();
       var syncStatus = document.createElement('p');
       syncStatus.className = 'muted';
+      var takeBtn = document.createElement('button');
+      takeBtn.type = 'button';
+      takeBtn.className = 'chip sel-take';
+      takeBtn.textContent = 'Взять подборку с сервера';
+      takeBtn.addEventListener('click', function () { if (selectionSync) selectionSync.take(); });
       var syncBtn = document.createElement('button');
       syncBtn.type = 'button';
       syncBtn.className = 'chip sel-upload';
@@ -285,6 +291,7 @@
       var wrap = selPage.querySelector('.wrap');
       if (wrap) wrap.insertBefore(syncStatus, wrap.firstChild);
       if (wrap) wrap.insertBefore(syncBtn, wrap.firstChild);
+      if (wrap) wrap.insertBefore(takeBtn, wrap.firstChild);
       if (selectionSync) {
         selectionSync.setStatus(function (text) { syncStatus.textContent = text || ''; });
         selectionSync.bind(syncBtn);
@@ -439,6 +446,13 @@
       return parts;
     }
 
+    function localMark(it) {
+      if (!selectionSync || !selectionSync.isLocal(it)) return null;
+      var s = document.createElement('span');
+      s.className = 'local-mark';
+      s.textContent = 'только в браузере';
+      return s;
+    }
     function renderPage(list) {
       selPage.querySelector('.sel-count').textContent = list.length ? plural(list.length, 'стихотворение', 'стихотворения', 'стихотворений') : '';
       selPage.querySelector('.sel-empty').hidden = list.length > 0;
@@ -476,6 +490,8 @@
         sub.className = 'sub';
         sub.textContent = it.poetRu + (it.titleRu && it.titleEn && it.titleEn !== it.titleRu ? ' · ' + it.titleEn : '');
         h.appendChild(link);
+        var mark = localMark(it);
+        if (mark) h.appendChild(mark);
         h.appendChild(sub);
         var ops = document.createElement('div');
         ops.className = 'sel-ops';
@@ -538,6 +554,8 @@
         var small = document.createElement('small');
         small.textContent = it.poetRu + (it.titleRu && it.titleEn ? ' · ' + it.titleEn : '');
         text.appendChild(line);
+        var rowMark = localMark(it);
+        if (rowMark) text.appendChild(rowMark);
         text.appendChild(small);
         li.appendChild(handle);
         li.appendChild(num);
