@@ -252,6 +252,10 @@
       });
       head.appendChild(linkBtn);
       if (window.PoemVoice) head.insertAdjacentElement('afterend', PoemVoice.bar(pick.key));
+      if (window.PoemArt) {
+        var anchor = head.nextElementSibling && head.nextElementSibling.classList.contains('voice-bar') ? head.nextElementSibling : head;
+        anchor.insertAdjacentElement('afterend', PoemArt.mount('pearls', pick.key));
+      }
     });
     if (window.PoemVoice) {
       document.querySelectorAll('ol.toc a[href^="#"]').forEach(function (a) {
@@ -501,6 +505,7 @@
         head.appendChild(ops);
         art.appendChild(head);
         if (window.PoemVoice) art.appendChild(PoemVoice.bar(key));
+        if (window.PoemArt) art.appendChild(PoemArt.mount('pearls', key));
         var parts = shownParts(it);
         parts.forEach(function (part) {
           var block = document.createElement('div');
