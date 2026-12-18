@@ -494,6 +494,7 @@
         sub.className = 'sub';
         sub.textContent = it.poetRu + (it.titleRu && it.titleEn && it.titleEn !== it.titleRu ? ' · ' + it.titleEn : '');
         h.appendChild(link);
+        if (window.PoemVoice && PoemVoice.durationLabel) h.appendChild(PoemVoice.durationLabel(key));
         var mark = localMark(it);
         if (mark) h.appendChild(mark);
         h.appendChild(sub);
@@ -555,7 +556,10 @@
         var line = document.createElement('div');
         line.className = 'voice-line';
         line.appendChild(a);
-        if (window.PoemVoice) line.appendChild(PoemVoice.play(keyOf(it)));
+        if (window.PoemVoice) {
+          if (PoemVoice.durationLabel) line.appendChild(PoemVoice.durationLabel(keyOf(it)));
+          line.appendChild(PoemVoice.play(keyOf(it)));
+        }
         var small = document.createElement('small');
         small.textContent = it.poetRu + (it.titleRu && it.titleEn ? ' · ' + it.titleEn : '');
         text.appendChild(line);
