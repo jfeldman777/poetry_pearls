@@ -560,12 +560,9 @@
           if (PoemVoice.durationLabel) line.appendChild(PoemVoice.durationLabel(keyOf(it)));
           line.appendChild(PoemVoice.play(keyOf(it)));
         }
-        var small = document.createElement('small');
-        small.textContent = it.poetRu + (it.titleRu && it.titleEn ? ' · ' + it.titleEn : '');
         text.appendChild(line);
         var rowMark = localMark(it);
         if (rowMark) text.appendChild(rowMark);
-        text.appendChild(small);
         li.appendChild(handle);
         li.appendChild(num);
         li.appendChild(text);
