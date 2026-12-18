@@ -4,6 +4,8 @@
   var saved = {};
   var urls = new Map();
   var widgets = new Set();
+  var durations = new Map();
+  var durationJobs = new Map();
   var audio = new Audio();
   var playingKey = null;
   var recorder = null;
@@ -49,15 +51,25 @@
       if (!res.ok) throw new Error();
       return res.json();
     }).then(function (data) {
-      saved = data && typeof data === 'object' ? data : {};
+      var next = data && typeof data === 'object' ? data : {};
+      Object.keys(saved).concat(Object.keys(next)).forEach(function (k) {
+        if (saved[k] !== next[k]) clearDuration(k);
+      });
+      saved = next;
       paintAll();
     }).catch(function () {});
+  }
+
+  function clearDuration(key) {
+    durations.delete(key);
+    durationJobs.delete(key);
   }
 
   function hold(key, blob) {
     if (urls.has(key)) URL.revokeObjectURL(urls.get(key));
     urls.set(key, URL.createObjectURL(blob));
     pending.set(key, blob);
+    clearDuration(key);
     paintAll();
   }
 
@@ -71,6 +83,7 @@
       URL.revokeObjectURL(urls.get(key));
       urls.delete(key);
     }
+    clearDuration(key);
   }
 
   function forget(key) {
@@ -181,6 +194,60 @@
   function clock(ms) {
     var s = Math.floor(ms / 1000);
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  function probeDuration(src) {
+    return new Promise(function (resolve) {
+      var probe = document.createElement('audio');
+      var settled = false;
+      function finish(sec) {
+        if (settled) return;
+        settled = true;
+        probe.removeAttribute('src');
+        try { probe.load(); } catch (e) {}
+        resolve(typeof sec === 'number' && isFinite(sec) && sec > 0 ? sec : null);
+      }
+      probe.preload = 'metadata';
+      probe.addEventListener('error', function () { finish(null); });
+      probe.addEventListener('loadedmetadata', function () {
+        if (probe.duration === Infinity || !isFinite(probe.duration)) {
+          // Some WebM blobs report Infinity until a seek forces a real length.
+          probe.currentTime = 1e101;
+          probe.ontimeupdate = function () {
+            probe.ontimeupdate = null;
+            var d = probe.duration;
+            try { probe.currentTime = 0; } catch (e) {}
+            finish(d);
+          };
+          return;
+        }
+        finish(probe.duration);
+      });
+      probe.src = src;
+    });
+  }
+
+  function ensureDuration(key) {
+    if (!has(key)) {
+      clearDuration(key);
+      return Promise.resolve(null);
+    }
+    if (durations.has(key)) return Promise.resolve(durations.get(key));
+    if (durationJobs.has(key)) return durationJobs.get(key);
+    var job = urlFor(key).then(function (src) {
+      if (!src || !has(key)) return null;
+      return probeDuration(src);
+    }).then(function (sec) {
+      durationJobs.delete(key);
+      if (!has(key)) return null;
+      if (sec != null) durations.set(key, sec);
+      return sec;
+    }).catch(function () {
+      durationJobs.delete(key);
+      return null;
+    });
+    durationJobs.set(key, job);
+    return job;
   }
 
   function stopPlayback() {
@@ -336,6 +403,36 @@
     return btn;
   }
 
+  // Span next to a selection title: "(M:SS)" once the recording's length is known.
+  function durationLabel(key) {
+    var el = document.createElement('span');
+    el.className = 'voice-dur';
+    el.hidden = true;
+    track(el, function () {
+      if (!has(key)) {
+        el.hidden = true;
+        el.textContent = '';
+        el.removeAttribute('title');
+        return;
+      }
+      var sec = durations.get(key);
+      if (typeof sec === 'number') {
+        var label = '(' + clock(sec * 1000) + ')';
+        el.hidden = false;
+        el.textContent = label;
+        el.title = 'Длительность записи ' + label.slice(1, -1);
+        return;
+      }
+      el.hidden = true;
+      el.textContent = '';
+      el.removeAttribute('title');
+      ensureDuration(key).then(function (measured) {
+        if (measured != null) paintAll();
+      });
+    });
+    return el;
+  }
+
   function stop() {
     stopPlayback();
     stopRecording();
@@ -354,6 +451,9 @@
       '.voice-status{font:500 .85rem/1 system-ui,sans-serif;opacity:.7}',
       '.voice-mini{width:1.85rem;height:1.85rem;padding:0;display:inline-grid;place-items:center;flex:none}',
       '.voice-mini[hidden]{display:none}',
+      '.voice-dur{font:500 .85rem/1 system-ui,sans-serif;opacity:.7;white-space:nowrap;flex:none}',
+      '.voice-dur[hidden]{display:none}',
+      '.sel-poem-head h3 .voice-dur{margin-left:.35rem;font-size:.9rem}',
       '.local-mark{font:600 .75rem/1.2 system-ui,sans-serif;margin-left:.45rem;padding:.1rem .45rem;border:1px solid currentColor;border-radius:999px;opacity:.75;white-space:nowrap}',
       '.sidebar .toc li{display:flex;align-items:center;gap:4px}',
       '.sidebar .toc li>a{flex:1;min-width:0}',
@@ -539,6 +639,7 @@
   window.PoemVoice = {
     bar: bar,
     play: play,
+    durationLabel: durationLabel,
     stop: stop,
     has: has,
     syncSelection: syncSelection,
