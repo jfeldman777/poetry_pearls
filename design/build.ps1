@@ -195,7 +195,28 @@ function Remove-LatinLead($poem) {
   }
 }
 
-function Clean-Poem($stanzas, [string[]]$titles, [string]$ownTitle) {
+function Test-LeadingHeading([string]$chunk, [string[]]$titles) {
+  if (-not $chunk) { return $false }
+  $head = $chunk.Substring(0, [Math]::Min(1600, $chunk.Length))
+  $norms = @($titles | Where-Object { $_ } | ForEach-Object { Norm $_ } | Where-Object { $_ })
+  if (-not $norms.Count) { return $false }
+  foreach ($m in [regex]::Matches($head, '(?is)<(p|h[1-6]|div)\b[^>]*>(.*?)</\1>')) {
+    $inner = $m.Groups[2].Value
+    $tx = Plain $inner
+    $n = Norm $tx
+    if ($n -and $norms -contains $n -and $tx.Length -le 90) { return $true }
+    # A heading line, then a blank line, then the poem. A single <br> is only a verse break.
+    $hm = [regex]::Match($inner, '(?is)^\s*(?:<(?!br\b)[^>]+>|\s)*(.{2,90}?)\s*<br\b[^>]*>\s*<br\b')
+    if ($hm.Success) {
+      $firstLine = Plain $hm.Groups[1].Value
+      $fn = Norm $firstLine
+      if ($fn -and $norms -contains $fn -and (Norm $tx) -ne $fn) { return $true }
+    }
+  }
+  return $false
+}
+
+function Clean-Poem($stanzas, [string[]]$titles, [string]$ownTitle, [string]$chunk = '') {
   $result = @{ Stanzas = $stanzas; Subtitle = $null; Credits = @() }
   $tn = @($titles | Where-Object { $_ } | ForEach-Object { Norm $_ } | Where-Object { $_ })
   $own = Norm $ownTitle
@@ -246,26 +267,40 @@ function Clean-Poem($stanzas, [string[]]$titles, [string]$ownTitle) {
     if ($stanzas[0].Count -eq 0) { $stanzas.RemoveAt(0) }
   }
 
-  # leading titles
+  # leading titles: drop a heading once. A first verse line that repeats the title stays.
   $guard = 0
+  $strippedHeading = $false
+  $headingInSource = Test-LeadingHeading $chunk $titles
   while ($stanzas.Count -gt 0 -and $guard -lt 4) {
     $guard++
     $first = $stanzas[0]
-    $ln = Norm ($first[0].Text -replace '^\(\d{1,3}[a-zа-я]?\)\s*', '')
+    $shown = ($first[0].Text -replace '^\(\d{1,3}[a-zа-я]?\)\s*', '')
+    $ln = Norm $shown
     $isTitle = $false
+    $shortPrefix = $false
     foreach ($t in $tn) {
       if ($ln -eq $t) { $isTitle = $true; break }
-      if ($first.Count -eq 1 -and $ln.Length -ge 4 -and $t.Length -ge 4 -and ($ln.StartsWith($t) -or $t.StartsWith($ln))) { $isTitle = $true; break }
+      # A shortened heading may be a prefix of the title. A longer verse line is not a heading.
+      if ($first.Count -eq 1 -and $ln.Length -ge 4 -and $t.Length -gt $ln.Length -and $t.StartsWith($ln)) { $isTitle = $true; $shortPrefix = $true; break }
     }
-    if ($isTitle) {
+    $nextNorm = ''
+    if ($first.Count -gt 1) { $nextNorm = Norm $first[1].Text }
+    elseif ($stanzas.Count -gt 1 -and $stanzas[1].Count -gt 0) { $nextNorm = Norm $stanzas[1][0].Text }
+    $repeated = $false
+    if ($nextNorm) {
+      foreach ($t in $tn) { if ($nextNorm -eq $t -or ($t.Length -ge 8 -and $nextNorm.StartsWith($t))) { $repeated = $true; break } }
+    }
+    $verseTail = $shown -match '[,:;]$'
+    if ($isTitle -and -not $strippedHeading -and -not $verseTail -and ($shortPrefix -or $headingInSource -or $repeated)) {
+      $strippedHeading = $true
       if ($first.Count -eq 1) { $stanzas.RemoveAt(0); continue }
       $allTitles = $true
       foreach ($fl in $first) { if ($fl.Text -match '\p{L}' -and $tn -notcontains (Norm $fl.Text)) { $allTitles = $false; break } }
       if ($allTitles -and $stanzas.Count -gt 1) { $stanzas.RemoveAt(0); continue }
-      $mode = Get-Mode $stanzas 1
-      if ($ln -eq $own -and $stanzas.Count -ge 3 -and ($first.Count - 1) -eq $mode) { $first.RemoveAt(0); continue }
+      if ($repeated -and $ln -eq $own) { $first.RemoveAt(0); continue }
       break
     }
+    if ($isTitle) { break }
     $c = Get-Credit $first[0].Text
     if ($c -and $stanzas.Count -gt 1) {
       $result.Credits += $c
@@ -273,7 +308,16 @@ function Clean-Poem($stanzas, [string[]]$titles, [string]$ownTitle) {
       if ($first.Count -eq 0) { $stanzas.RemoveAt(0) }
       continue
     }
-    if ($first.Count -eq 1 -and $stanzas.Count -gt 1 -and -not $result.Subtitle -and $first[0].Text.Length -le 70 -and $first[0].Text -notmatch '[.,;:!?…—–-]$') {
+    $labelWords = @($first[0].Text.Trim() -split '\s+' | Where-Object { $_ })
+    $equalsAnyTitle = $false
+    foreach ($t in $tn) { if ($ln -eq $t) { $equalsAnyTitle = $true; break } }
+    $allCapsHeading = ($first[0].Text -cmatch '\p{Lu}') -and ($first[0].Text -cnotmatch '\p{Ll}')
+    $shortLabel = ($labelWords.Count -le 5 -and $first[0].Text.Length -le 48)
+    $pairedItalic = $false
+    if ($stanzas.Count -gt 1 -and $stanzas[1].Count -gt 0) {
+      $pairedItalic = ($first[0].Html -match '<(em|i)\b') -and ($stanzas[1][0].Html -match '<(em|i)\b')
+    }
+    if ($first.Count -eq 1 -and $stanzas.Count -gt 1 -and -not $result.Subtitle -and $first[0].Text.Length -le 70 -and $first[0].Text -notmatch '[.,;:!?…—–-]$' -and -not $pairedItalic -and ($shortLabel -or $equalsAnyTitle -or ($allCapsHeading -and $first[0].Text.Length -le 70))) {
       $result.Subtitle = $first[0].Html
       $stanzas.RemoveAt(0)
       continue
@@ -455,7 +499,7 @@ function Get-AltTranslation($e, [string]$ruHtml) {
       $credit = @{ Display = "Перевод: <b>$(Esc $nm)</b>"; Name = $nm }
       $st.RemoveAt(0)
     }
-    $p = Clean-Poem $st @($e.RuTitle, $e.EnTitle) $e.RuTitle
+    $p = Clean-Poem $st @($e.RuTitle, $e.EnTitle) $e.RuTitle $chunk
     Remove-LatinLead $p
     if ($p.Stanzas.Count -eq 0) { continue }
     if ($credit) { $p.Credits = @($credit) + @($p.Credits) }
@@ -1091,7 +1135,7 @@ foreach ($ruFile in Get-ChildItem (Join-Path $Root 'Poets') -Filter *.htm -File 
         $c = $e["${side}Chunk"]
         if (-not $c) { continue }
         $own = if ($side -eq 'Ru') { $e.RuTitle } else { $e.EnTitle }
-        $p = Clean-Poem (Get-Stanzas $c) $titles $own
+        $p = Clean-Poem (Get-Stanzas $c) $titles $own $c
         if ($side -eq 'Ru') { Remove-LatinLead $p } else { Remove-CyrillicLead $p }
         if ($p.Stanzas.Count -gt 0) { $e[$side] = $p; if ($side -eq 'Ru') { $e.Credits = $p.Credits } }
       }
@@ -1112,20 +1156,25 @@ foreach ($ruFile in Get-ChildItem (Join-Path $Root 'Poets') -Filter *.htm -File 
         if ($cand.Count -gt 0) { $e.RuTitle = $cand[0].Text -replace '^\(\d{1,3}[a-zа-я]?\)\s*', ''; $titles = @($e.RuTitle, $e.EnTitle) }
       }
       if ($chunk) {
-        $p = Clean-Poem (Get-Stanzas $chunk) $titles $e.RuTitle
+        $p = Clean-Poem (Get-Stanzas $chunk) $titles $e.RuTitle $chunk
         if (@($p.Credits).Count -gt 0 -and -not (@($p.Credits) | Where-Object { $_.Display -match 'Фельдман' })) {
           $endAt = $ruHtml.IndexOf($chunk) + $chunk.Length
           $hr = [regex]::Match($ruHtml.Substring($endAt), '^\s*<hr\b[^>]*>')
           if ($endAt -ge $chunk.Length -and $hr.Success) {
             $next = Get-ChunkAt $ruHtml ($endAt + $hr.Length) $ruStops
             if ($next -notmatch '(?i)<a\s[^>]*\bname\s*=' -and ([regex]::Matches((Plain $next), '\p{IsCyrillic}')).Count -ge 80) {
-              $p2 = Clean-Poem (Get-Stanzas $next) $titles $e.RuTitle
+              $p2 = Clean-Poem (Get-Stanzas $next) $titles $e.RuTitle $next
               if ($p2.Stanzas.Count -gt 0 -and @($p2.Credits).Count -eq 0) { $p = $p2 }
             }
           }
         }
         Remove-LatinLead $p
-        if ($p.Stanzas.Count -gt 1 -and $p.Stanzas[0].Count -eq 1 -and $e.RuTitle -and (Norm $p.Stanzas[0][0].Text) -eq (Norm $e.RuTitle)) { $p.Stanzas.RemoveAt(0) }
+        if ($p.Stanzas.Count -gt 1 -and $p.Stanzas[0].Count -eq 1 -and $e.RuTitle -and (Norm $p.Stanzas[0][0].Text) -eq (Norm $e.RuTitle)) {
+          $lead = $p.Stanzas[0][0].Text
+          $leadWords = @($lead.Trim() -split '\s+' | Where-Object { $_ })
+          # Keep a verse line that repeats the title. Drop only a short heading.
+          if ($lead.Length -le 40 -and $leadWords.Count -le 4 -and $lead -notmatch '[.!?…,;:]$') { $p.Stanzas.RemoveAt(0) }
+        }
         if ($p.Stanzas.Count -gt 0) { $e.Ru = $p; $e.Credits = $p.Credits } else { $issues += "ru-empty:$($e.RuId)" }
       } else { $issues += "ru-missing:$($e.RuId)" }
     }
@@ -1133,9 +1182,9 @@ foreach ($ruFile in Get-ChildItem (Join-Path $Root 'Poets') -Filter *.htm -File 
       $chunk = $null
       foreach ($src in $enSources) { $chunk = Get-Chunk $src $e.EnId $enStops; if ($chunk) { break } }
       if ($chunk) {
-        $p = Clean-Poem (Get-Stanzas $chunk) $titles $e.EnTitle
+        $p = Clean-Poem (Get-Stanzas $chunk) $titles $e.EnTitle $chunk
         if ($p.Stanzas.Count -eq 0) {
-          foreach ($src in $enSources) { $c2 = Get-Chunk $src $e.EnId $enStopsBase; if ($c2) { $p = Clean-Poem (Get-Stanzas $c2) $titles $e.EnTitle; break } }
+          foreach ($src in $enSources) { $c2 = Get-Chunk $src $e.EnId $enStopsBase; if ($c2) { $p = Clean-Poem (Get-Stanzas $c2) $titles $e.EnTitle $c2; break } }
         }
         Remove-CyrillicLead $p
         $all = ($p.Stanzas | ForEach-Object { $_ | ForEach-Object { $_.Text } }) -join ' '
@@ -1166,7 +1215,7 @@ foreach ($ruFile in Get-ChildItem (Join-Path $Root 'Poets') -Filter *.htm -File 
       $st0 = Get-Stanzas $best.Html
       $cand = @($st0 | Select-Object -First 2 | Where-Object { $_.Count -le 2 } | ForEach-Object { $_ } | Where-Object { $_.Text -match '\p{IsCyrillic}' -and $_.Text -notmatch '[A-Za-z]' -and $_.Text -notmatch '[,;]$' } | Select-Object -First 1)
       if ($cand.Count -gt 0) { $e.RuTitle = $cand[0].Text }
-      $p = Clean-Poem $st0 @($e.RuTitle, $e.EnTitle) $e.RuTitle
+      $p = Clean-Poem $st0 @($e.RuTitle, $e.EnTitle) $e.RuTitle $best.Html
       Remove-LatinLead $p
       if ($p.Stanzas.Count -gt 0) { $e.Ru = $p; $e.Credits = $p.Credits }
     }
