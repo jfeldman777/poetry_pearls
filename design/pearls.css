@@ -342,7 +342,6 @@ main[data-mode="en"] .parallel { grid-template-columns: minmax(0, 36rem); justif
 .sel-handle { color: var(--muted); cursor: grab; user-select: none; letter-spacing: -0.2em; }
 .sel-num { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; text-align: right; }
 .sel-item a { font-family: var(--serif-text); font-size: 1.05rem; color: var(--ink); }
-.sel-item small { display: block; color: var(--muted); font-size: 0.82rem; }
 .sel-op { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
 .sel-op svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sel-op:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
