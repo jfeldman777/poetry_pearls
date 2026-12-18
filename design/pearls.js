@@ -177,7 +177,7 @@
           });
           try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
         },
-        onChange: function () { refresh(load()); },
+        onChange: function () { refresh(load()); refreshStoredTexts(); },
       });
     }
     function save(list) {
@@ -186,6 +186,55 @@
       if (selectionSync) selectionSync.note(list);
     }
     function keyOf(item) { return item.page + '#' + item.slug; }
+    // Подборка хранит текст на момент добавления. Если страница стихотворения потом
+    // получила пропавшую первую строку, старая запись иначе так и остаётся без неё.
+    function refreshStoredTexts() {
+      if (!selPage) return Promise.resolve();
+      var list = load();
+      if (!list.length) return Promise.resolve();
+      var pages = [];
+      var seen = {};
+      list.forEach(function (it) {
+        if (it.page && !seen[it.page]) { seen[it.page] = true; pages.push(it.page); }
+      });
+      var docs = {};
+      return Promise.all(pages.map(function (name) {
+        return fetch(name, { cache: 'no-store' }).then(function (res) {
+          if (!res.ok) throw new Error();
+          return res.text();
+        }).then(function (html) {
+          docs[name] = new DOMParser().parseFromString(html, 'text/html');
+        }).catch(function () {});
+      })).then(function () {
+        var current = load();
+        var changed = false;
+        current.forEach(function (it) {
+          var doc = docs[it.page];
+          if (!doc) return;
+          var article = doc.getElementById(it.slug);
+          if (!article || !article.querySelector('.verse')) return;
+          var ruCol = article.querySelector('.col-ru');
+          var src = article.getAttribute('data-en') ? doc.getElementById(article.getAttribute('data-en')) : article;
+          var enCol = src ? src.querySelector('.col-en') : null;
+          if (ruCol && ruCol.querySelector('.verse')) {
+            var ru = verseText(ruCol);
+            if (ru && ru !== it.ru) { it.ru = ru; changed = true; }
+          }
+          if (enCol && enCol.querySelector('.verse')) {
+            var en = verseText(enCol);
+            if (en && en !== it.en) { it.en = en; changed = true; }
+          }
+          var creditEl = ruCol && ruCol.querySelector('.credit');
+          if (creditEl) {
+            var credit = creditEl.textContent.trim();
+            if (credit !== (it.credit || '')) { it.credit = credit; changed = true; }
+          }
+        });
+        if (!changed) return;
+        writeLocal(current);
+        refresh(current);
+      });
+    }
     function refresh(list) {
       document.querySelectorAll('.nav a[href="selection.html"]').forEach(function (a) {
         var badge = a.querySelector('.nav-count');
@@ -302,8 +351,9 @@
       }
     }
     refresh(load());
+    refreshStoredTexts();
     if (selectionSync) selectionSync.pull();
-    window.addEventListener('storage', function (e) { if (e.key === KEY) refresh(load()); });
+    window.addEventListener('storage', function (e) { if (e.key === KEY) { refresh(load()); refreshStoredTexts(); } });
 
     function initPage() {
       listEl = selPage.querySelector('.sel-list');
