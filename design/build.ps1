@@ -142,6 +142,48 @@ function Get-Stanzas([string]$chunk) {
   , $stanzas
 }
 
+function Get-PoemLineCount($poem) {
+  $n = 0
+  if ($poem) { foreach ($st in $poem.Stanzas) { $n += $st.Count } }
+  $n
+}
+
+function Test-LineSplitStanzas($poem) {
+  if (-not $poem -or $poem.Stanzas.Count -lt 4) { return $false }
+  $ones = 0
+  foreach ($st in $poem.Stanzas) { if ($st.Count -eq 1) { $ones++ } }
+  ($ones * 2) -ge $poem.Stanzas.Count
+}
+
+function Copy-StanzasBySizes($poem, $sizes) {
+  $lines = New-Object System.Collections.ArrayList
+  foreach ($st in $poem.Stanzas) { foreach ($ln in $st) { [void]$lines.Add($ln) } }
+  $need = 0
+  foreach ($n in $sizes) { $need += [int]$n }
+  if ($need -ne $lines.Count) { return $poem.Stanzas }
+  $out = New-Object System.Collections.ArrayList
+  $i = 0
+  foreach ($n in $sizes) {
+    $st = New-Object System.Collections.ArrayList
+    for ($k = 0; $k -lt [int]$n; $k++) { [void]$st.Add($lines[$i]); $i++ }
+    [void]$out.Add($st)
+  }
+  , $out
+}
+
+# Kipling English sources often put each verse line in its own <dt>/<dd>,
+# which the stanza parser turns into a blank line after every line.
+# When the Russian column already has real stanzas and the line counts match,
+# group the English the same way.
+function Align-KiplingEnglish($entry) {
+  if (-not $entry.En -or -not $entry.Ru) { return }
+  if ((Get-PoemLineCount $entry.En) -ne (Get-PoemLineCount $entry.Ru)) { return }
+  if ($entry.En.Stanzas.Count -le $entry.Ru.Stanzas.Count) { return }
+  if (-not (Test-LineSplitStanzas $entry.En)) { return }
+  $sizes = @($entry.Ru.Stanzas | ForEach-Object { $_.Count })
+  $entry.En.Stanzas = Copy-StanzasBySizes $entry.En $sizes
+}
+
 function Get-Mode($stanzas, [int]$skipFirst) {
   $counts = @{}
   for ($i = $skipFirst; $i -lt $stanzas.Count; $i++) { $n = $stanzas[$i].Count; $counts[$n] = 1 + [int]$counts[$n] }
@@ -1221,6 +1263,9 @@ foreach ($ruFile in Get-ChildItem (Join-Path $Root 'Poets') -Filter *.htm -File 
     }
   }
   $entries = @($entries | Where-Object { $_.Ru -or $_.En })
+  if ($base -eq 'Kipling') {
+    foreach ($e in $entries) { Align-KiplingEnglish $e }
+  }
   $enText = @{}
   foreach ($e in $entries) { if ($e.En -and $e.Ru) { $enText[$e.Slug] = (($e.En.Stanzas | ForEach-Object { $_ | ForEach-Object { $_.Text } }) -join "`n") } }
   $entries = @($entries | Where-Object {
