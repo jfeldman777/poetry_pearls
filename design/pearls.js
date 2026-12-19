@@ -164,6 +164,7 @@
     var showAt = 0;
     var showOpen = false;
     var showGen = 0;
+    var showMode = 1;
     var showOrder = '';
     var showTouchX = 0;
     var showTouchY = 0;
@@ -476,7 +477,9 @@
       });
 
       var showBtn = selPage.querySelector('.sel-slideshow');
-      if (showBtn) showBtn.addEventListener('click', startShow);
+      if (showBtn) showBtn.addEventListener('click', function () { startShow(1); });
+      var showBtn2 = selPage.querySelector('.sel-slideshow-2');
+      if (showBtn2) showBtn2.addEventListener('click', function () { startShow(2); });
     }
 
     function imagesFor(it) {
@@ -550,19 +553,54 @@
       }
     }
 
-    function startShow() {
+    function poemAuthor(it) {
+      return it.poetEn || it.poetRu || '';
+    }
+    function poemCaption(it, n) {
+      var title = n + '. ' + (it.titleRu || it.titleEn || '');
+      var author = poemAuthor(it);
+      return author ? title + ' · ' + author : title;
+    }
+    function fillShowLabel(el, it, n) {
+      el.textContent = '';
+      var head = document.createElement('span');
+      head.className = 'sel-show-label-title';
+      head.textContent = n + '. ' + (it.titleRu || it.titleEn || '');
+      el.appendChild(head);
+      var author = poemAuthor(it);
+      if (author) {
+        var sub = document.createElement('span');
+        sub.className = 'sel-show-label-author';
+        sub.textContent = author;
+        el.appendChild(sub);
+      }
+    }
+
+    function startShow(mode) {
       ensureShow();
+      showMode = mode === 2 ? 2 : 1;
+      showEl.setAttribute('aria-label', showMode === 2 ? 'Слайд-шоу 2' : 'Слайд-шоу');
       var my = ++showGen;
       refreshStoredTexts().then(function () {
         if (my !== showGen) return;
         var list = load();
         if (!list.length) return;
-        return Promise.all(list.map(function (it) {
-          return imagesFor(it).then(function (urls) { return { item: it, urls: urls }; });
+        return Promise.all(list.map(function (it, i) {
+          return imagesFor(it).then(function (urls) { return { item: it, urls: urls, n: i + 1 }; });
         })).then(function (rows) {
           if (my !== showGen) return;
           showSlides = [];
           rows.forEach(function (row) {
+            if (showMode === 2) {
+              if (!row.urls.length) {
+                showSlides.push({ type: 'title', item: row.item, n: row.n });
+                return;
+              }
+              row.urls.forEach(function (src) {
+                showSlides.push({ type: 'image', src: src, item: row.item, n: row.n });
+              });
+              return;
+            }
             showSlides.push({ type: 'poem', item: row.item });
             row.urls.forEach(function (src) {
               showSlides.push({ type: 'image', src: src, item: row.item });
@@ -604,11 +642,28 @@
       if (!slide || !showStage) return;
       showStage.textContent = '';
       showEl.classList.toggle('is-art', slide.type === 'image');
-      if (slide.type === 'image') {
+      showEl.classList.toggle('is-title', slide.type === 'title');
+      if (slide.type === 'title') {
+        var titleOnly = document.createElement('div');
+        titleOnly.className = 'sel-show-title';
+        fillShowLabel(titleOnly, slide.item, slide.n);
+        showStage.appendChild(titleOnly);
+      } else if (slide.type === 'image') {
         var img = document.createElement('img');
         img.src = slide.src;
-        img.alt = 'Иллюстрация';
-        showStage.appendChild(img);
+        img.alt = showMode === 2 ? poemCaption(slide.item, slide.n) : 'Иллюстрация';
+        if (showMode === 2) {
+          var art = document.createElement('div');
+          art.className = 'sel-show-art';
+          var cap = document.createElement('p');
+          cap.className = 'sel-show-caption';
+          fillShowLabel(cap, slide.item, slide.n);
+          art.appendChild(img);
+          art.appendChild(cap);
+          showStage.appendChild(art);
+        } else {
+          showStage.appendChild(img);
+        }
       } else {
         var it = slide.item;
         var box = document.createElement('div');

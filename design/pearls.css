@@ -346,7 +346,7 @@ main[data-mode="en"] .parallel { grid-template-columns: minmax(0, 36rem); justif
 .sel-op svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sel-op:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
 .sel-op:disabled { opacity: 0.35; cursor: default; }
-.sel-show-start { margin: 0 0 1.4rem; }
+.sel-show-start { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0 0 1.4rem; }
 .sel-read { margin: 0 0 2.2rem; }
 .sel-poem { padding: 1.5rem 0 0.2rem; border-top: 1px solid var(--line); }
 .sel-poem-head { display: flex; align-items: flex-start; gap: 0.75rem; margin: 0 0 1rem; }
@@ -385,7 +385,7 @@ main[data-mode="en"] .parallel { grid-template-columns: minmax(0, 36rem); justif
 .sel-out .actions .btn.primary { background: var(--accent); }
 .sel-foot { margin-top: 1.5rem; }
 
-/* Selection slideshow: full viewport, poem then its pictures, then the next poem. */
+/* Selection slideshow: full viewport. Mode 1: poem then pictures. Mode 2: pictures with titles, or the title alone. */
 html.sel-show-open,
 html.sel-show-open body { overflow: hidden; }
 .sel-show {
@@ -415,6 +415,31 @@ html.sel-show-open body { overflow: hidden; }
 html.sel-show-open .site-header,
 html.sel-show-open .site-footer,
 html.sel-show-open main.selection { display: none; }
+.sel-show.is-title .sel-show-stage {
+  align-items: center;
+}
+.sel-show-title {
+  margin: auto;
+  max-width: min(40rem, 100%);
+  padding: 1rem;
+  text-align: center;
+}
+.sel-show-label-title {
+  display: block;
+  font-family: var(--serif-display);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.sel-show-title .sel-show-label-title {
+  font-size: clamp(1.7rem, 4vw, 2.35rem);
+}
+.sel-show-label-author {
+  display: block;
+  margin-top: 0.4rem;
+  font-family: var(--sans);
+  font-weight: 500;
+  line-height: 1.3;
+}
 .sel-show-poem { width: min(40rem, 100%); margin: auto 0; }
 .sel-show-poem h2 {
   font-family: var(--serif-display);
@@ -448,6 +473,42 @@ html.sel-show-open main.selection { display: none; }
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+}
+.sel-show-art {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: 0.7rem;
+}
+.sel-show.is-art .sel-show-art img {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: auto;
+  max-height: calc(100% - 3.6rem);
+}
+.sel-show-caption {
+  flex: none;
+  margin: 0;
+  padding: 0 1rem max(0.15rem, env(safe-area-inset-bottom));
+  max-width: min(42rem, 100%);
+  text-align: center;
+  color: #f4efe6;
+}
+.sel-show-caption .sel-show-label-title {
+  font-size: clamp(1.05rem, 2.8vw, 1.45rem);
+}
+.sel-show-caption .sel-show-label-author {
+  font-size: 0.92rem;
+  color: rgba(244, 239, 230, 0.82);
+}
+.sel-show-title .sel-show-label-author {
+  font-size: 1.05rem;
+  color: var(--muted);
 }
 .sel-show-bar {
   flex: none;
