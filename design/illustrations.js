@@ -608,6 +608,16 @@
     });
   }
 
+  // Object URLs of the pictures stored for one poem, in the saved order.
+  function images(site, key) {
+    return whenWritesDone().then(function () {
+      return readRecord(storeId(site, key));
+    }).then(function (rec) {
+      var list = rec && Array.isArray(rec.images) ? rec.images : [];
+      return list.map(urlFor);
+    }).catch(function () { return []; });
+  }
+
   function inject() {
     var css = document.createElement('style');
     css.textContent = [
@@ -644,5 +654,5 @@
   }
 
   inject();
-  window.PoemArt = { mount: mount, pushAll: pushAll, pullAll: pullAll, hasPending: hasPending };
+  window.PoemArt = { mount: mount, pushAll: pushAll, pullAll: pullAll, hasPending: hasPending, images: images };
 })();

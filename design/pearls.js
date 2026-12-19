@@ -159,6 +159,14 @@
     var picks = [];
     var selPage = document.querySelector('main.selection');
     var listEl, modeButtons, titleInput;
+    var showEl, showStage, showPrev, showNext, showExit;
+    var showSlides = [];
+    var showAt = 0;
+    var showOpen = false;
+    var showGen = 0;
+    var showOrder = '';
+    var showTouchX = 0;
+    var showTouchY = 0;
 
     function load() {
       try { var v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; }
@@ -244,7 +252,12 @@
       });
       var keys = list.map(keyOf);
       picks.forEach(function (p) { paintPick(p.btn, keys.indexOf(p.key) >= 0); });
-      if (selPage) renderPage(list);
+      if (selPage) {
+        var order = keys.join('\n');
+        if (showOpen && showOrder && order !== showOrder) stopShow();
+        showOrder = order;
+        renderPage(list);
+      }
     }
 
     function paintPick(btn, on) {
@@ -461,6 +474,184 @@
       selPage.querySelector('.sel-clear').addEventListener('click', function () {
         if (confirm('Убрать все стихотворения из подборки?')) save([]);
       });
+
+      var showBtn = selPage.querySelector('.sel-slideshow');
+      if (showBtn) showBtn.addEventListener('click', startShow);
+    }
+
+    function imagesFor(it) {
+      var key = it.page + '#' + it.slug;
+      if (!window.PoemArt || !PoemArt.images) return Promise.resolve([]);
+      return PoemArt.images('pearls', key).then(function (urls) {
+        return Array.isArray(urls) ? urls : [];
+      }).catch(function () { return []; });
+    }
+
+    function ensureShow() {
+      if (showEl) return;
+      showEl = document.createElement('div');
+      showEl.className = 'sel-show';
+      showEl.hidden = true;
+      showEl.tabIndex = -1;
+      showEl.setAttribute('role', 'dialog');
+      showEl.setAttribute('aria-modal', 'true');
+      showEl.setAttribute('aria-label', 'Слайд-шоу');
+      showStage = document.createElement('div');
+      showStage.className = 'sel-show-stage';
+      var bar = document.createElement('div');
+      bar.className = 'sel-show-bar';
+      showPrev = document.createElement('button');
+      showPrev.type = 'button';
+      showPrev.textContent = 'Назад';
+      showNext = document.createElement('button');
+      showNext.type = 'button';
+      showNext.textContent = 'Далее';
+      showExit = document.createElement('button');
+      showExit.type = 'button';
+      showExit.className = 'sel-show-exit';
+      showExit.textContent = 'Выйти';
+      showPrev.addEventListener('click', function () { stepShow(-1); });
+      showNext.addEventListener('click', function () { stepShow(1); });
+      showExit.addEventListener('click', stopShow);
+      bar.appendChild(showPrev);
+      bar.appendChild(showNext);
+      bar.appendChild(showExit);
+      showEl.appendChild(showStage);
+      showEl.appendChild(bar);
+      document.body.appendChild(showEl);
+      document.addEventListener('keydown', onShowKey);
+      showStage.addEventListener('touchstart', function (e) {
+        if (!e.changedTouches[0]) return;
+        showTouchX = e.changedTouches[0].clientX;
+        showTouchY = e.changedTouches[0].clientY;
+      }, { passive: true });
+      showStage.addEventListener('touchend', function (e) {
+        var t = e.changedTouches[0];
+        if (!t) return;
+        var dx = t.clientX - showTouchX;
+        var dy = t.clientY - showTouchY;
+        if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;
+        if (dx < 0) stepShow(1);
+        else stepShow(-1);
+      }, { passive: true });
+    }
+
+    function onShowKey(e) {
+      if (!showOpen) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        stopShow();
+      } else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        e.preventDefault();
+        stepShow(1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        stepShow(-1);
+      }
+    }
+
+    function startShow() {
+      ensureShow();
+      var my = ++showGen;
+      refreshStoredTexts().then(function () {
+        if (my !== showGen) return;
+        var list = load();
+        if (!list.length) return;
+        return Promise.all(list.map(function (it) {
+          return imagesFor(it).then(function (urls) { return { item: it, urls: urls }; });
+        })).then(function (rows) {
+          if (my !== showGen) return;
+          showSlides = [];
+          rows.forEach(function (row) {
+            showSlides.push({ type: 'poem', item: row.item });
+            row.urls.forEach(function (src) {
+              showSlides.push({ type: 'image', src: src, item: row.item });
+            });
+          });
+          if (!showSlides.length) return;
+          showAt = 0;
+          showOpen = true;
+          document.documentElement.classList.add('sel-show-open');
+          showEl.hidden = false;
+          paintShow();
+          try { showEl.focus({ preventScroll: true }); } catch (e) { try { showEl.focus(); } catch (e2) {} }
+        });
+      });
+    }
+
+    function stopShow() {
+      showGen++;
+      showOpen = false;
+      showSlides = [];
+      showAt = 0;
+      document.documentElement.classList.remove('sel-show-open');
+      if (showEl) {
+        showEl.hidden = true;
+        if (showStage) showStage.textContent = '';
+      }
+    }
+
+    function stepShow(delta) {
+      if (!showOpen) return;
+      var next = showAt + delta;
+      if (next < 0 || next >= showSlides.length) return;
+      showAt = next;
+      paintShow();
+    }
+
+    function paintShow() {
+      var slide = showSlides[showAt];
+      if (!slide || !showStage) return;
+      showStage.textContent = '';
+      showEl.classList.toggle('is-art', slide.type === 'image');
+      if (slide.type === 'image') {
+        var img = document.createElement('img');
+        img.src = slide.src;
+        img.alt = 'Иллюстрация';
+        showStage.appendChild(img);
+      } else {
+        var it = slide.item;
+        var box = document.createElement('div');
+        box.className = 'sel-show-poem';
+        var h = document.createElement('h2');
+        h.textContent = it.titleRu || it.titleEn;
+        var sub = document.createElement('p');
+        sub.className = 'sub';
+        sub.textContent = it.poetRu + (it.titleRu && it.titleEn && it.titleEn !== it.titleRu ? ' · ' + it.titleEn : '');
+        box.appendChild(h);
+        box.appendChild(sub);
+        var parts = shownParts(it);
+        parts.forEach(function (part) {
+          var block = document.createElement('div');
+          block.className = 'block';
+          if (parts.length > 1) {
+            var lang = document.createElement('p');
+            lang.className = 'lang';
+            lang.textContent = part.label;
+            block.appendChild(lang);
+          }
+          var verse = document.createElement('div');
+          verse.className = 'verse' + (part.en ? ' en' : '');
+          part.text.split(/\n{2,}/).forEach(function (stanza) {
+            var p = document.createElement('p');
+            p.className = 'stanza';
+            p.textContent = stanza.trim();
+            verse.appendChild(p);
+          });
+          block.appendChild(verse);
+          if (part.credit) {
+            var credit = document.createElement('p');
+            credit.className = 'credit';
+            credit.textContent = part.credit;
+            block.appendChild(credit);
+          }
+          box.appendChild(block);
+        });
+        showStage.appendChild(box);
+      }
+      showPrev.disabled = showAt === 0;
+      showNext.disabled = showAt >= showSlides.length - 1;
+      showStage.scrollTop = 0;
     }
 
     function move(from, to) {
