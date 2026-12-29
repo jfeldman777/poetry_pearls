@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 
 $utf8 = New-Object System.Text.UTF8Encoding $false
-function Read-Old([string]$path) { [regex]::Replace([IO.File]::ReadAllText($path, $utf8), '(?s)<!--new-design-->.*?<!--/new-design-->\s*', '') }
+function Read-Old([string]$path) { [regex]::Replace([IO.File]::ReadAllText($path, $utf8), '(?s)<!--new-design-->.*?<!--/new-design-->\s*|<!--tg-channel-->.*?<!--/tg-channel-->\r?\n?', '') }
 $outDir = Join-Path $Root 'design'
 $LB = [string][char]3
 $PB = [string][char]4
@@ -846,6 +846,8 @@ function Render-Page($poet, $entries, [string]$file) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap">
 <link rel="stylesheet" href="pearls.css?v=17">
+<link rel="stylesheet" href="../telegram-channel.css?v=1">
+<script type="application/ld+json" data-tg-author>{"@context": "https://schema.org", "@type": "Person", "@id": "https://jfeldman777.github.io/books/#author", "name": "Яков Фельдман", "alternateName": ["Yakov Feldman", "Jacob Feldman"], "description": "Философ, создатель Теории уровней абстрактного интеллекта (ТУАИ), автор Telegram-канала «Инженер-философия».", "url": "https://jfeldman777.github.io/books/", "sameAs": ["https://t.me/tuai_school", "https://aromatic-keyboard-369.notion.site/22522db3cb0880f1a1fffd512d49ceba", "https://www.patreon.com/cw/jacobfeldman", "https://sponsr.ru/jfeldman/", "https://stihi.ru/avtor/yf", "https://www.youtube.com/c/JacobFeldman", "https://www.facebook.com/jacob.feldman", "https://vk.com/jfeldman777", "https://github.com/jfeldman777"]}</script>
 </head>
 <body>
 
@@ -997,6 +999,8 @@ $(Get-PortraitCaption $poet.PortraitCredit)
   }
   if ($script:afterBio.ContainsKey($base)) { [void]$sb.Append($script:afterBio[$base]) }
   [void]$sb.Append(@"
+
+<!--tg-channel--><aside class="tg-channel" lang="ru" aria-label="Telegram-канал автора"><p class="tg-channel__p tg-channel__title"><strong>Инженер-философия | Яков Фельдман</strong></p><p class="tg-channel__p tg-channel__text">Инструменты для понимания и точных решений. Диалог, воспитание, выбор, стратегия.</p><p class="tg-channel__p tg-channel__cta"><a class="tg-channel__link" href="https://t.me/tuai_school" target="_blank" rel="me noopener">Подписаться на Telegram-канал</a></p></aside><!--/tg-channel-->
 
 <footer class="site-footer">
   <div class="wrap">
@@ -1300,6 +1304,8 @@ if ($Only.Count -eq 0) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap">
 <link rel="stylesheet" href="pearls.css?v=17">
+<link rel="stylesheet" href="../telegram-channel.css?v=1">
+<script type="application/ld+json" data-tg-author>{"@context": "https://schema.org", "@type": "Person", "@id": "https://jfeldman777.github.io/books/#author", "name": "Яков Фельдман", "alternateName": ["Yakov Feldman", "Jacob Feldman"], "description": "Философ, создатель Теории уровней абстрактного интеллекта (ТУАИ), автор Telegram-канала «Инженер-философия».", "url": "https://jfeldman777.github.io/books/", "sameAs": ["https://t.me/tuai_school", "https://aromatic-keyboard-369.notion.site/22522db3cb0880f1a1fffd512d49ceba", "https://www.patreon.com/cw/jacobfeldman", "https://sponsr.ru/jfeldman/", "https://stihi.ru/avtor/yf", "https://www.youtube.com/c/JacobFeldman", "https://www.facebook.com/jacob.feldman", "https://vk.com/jfeldman777", "https://github.com/jfeldman777"]}</script>
 </head>
 <body>
 
@@ -1314,6 +1320,7 @@ if ($Only.Count -eq 0) {
       <a href="gallery.html">Галерея</a>
       <a href="selection.html">Подборка</a>
       <a href="../e_index.htm">English</a>
+      <a class="tg-nav" href="https://t.me/tuai_school" target="_blank" rel="me noopener" title="Инженер-философия | Яков Фельдман">Telegram-канал</a>
     </nav>
     <div class="tools">
       <button class="chip" id="theme" type="button" title="Светлая / тёмная тема">◐</button>
@@ -1349,6 +1356,8 @@ if ($Only.Count -eq 0) {
     </ul>
   </div>
 </section>
+
+<!--tg-channel--><aside class="tg-channel" lang="ru" aria-label="Telegram-канал автора"><p class="tg-channel__p tg-channel__title"><strong>Инженер-философия | Яков Фельдман</strong></p><p class="tg-channel__p tg-channel__text">Инструменты для понимания и точных решений. Диалог, воспитание, выбор, стратегия.</p><p class="tg-channel__p tg-channel__cta"><a class="tg-channel__link" href="https://t.me/tuai_school" target="_blank" rel="me noopener">Подписаться на Telegram-канал</a></p></aside><!--/tg-channel-->
 
 <footer class="site-footer">
   <div class="wrap">

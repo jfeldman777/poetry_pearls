@@ -958,3 +958,14 @@
     }
   }
 })();
+
+// Telegram channel block for pages built without it.
+(function () {
+  var footer = document.querySelector('.site-footer');
+  if (!footer || document.querySelector('.tg-channel')) return;
+  var css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = '../telegram-channel.css?v=1';
+  document.head.appendChild(css);
+  footer.insertAdjacentHTML('beforebegin', "<!--tg-channel--><aside class=\"tg-channel\" lang=\"ru\" aria-label=\"Telegram-канал автора\"><p class=\"tg-channel__p tg-channel__title\"><strong>Инженер-философия | Яков Фельдман</strong></p><p class=\"tg-channel__p tg-channel__text\">Инструменты для понимания и точных решений. Диалог, воспитание, выбор, стратегия.</p><p class=\"tg-channel__p tg-channel__cta\"><a class=\"tg-channel__link\" href=\"https://t.me/tuai_school\" target=\"_blank\" rel=\"me noopener\">Подписаться на Telegram-канал</a></p></aside><!--/tg-channel-->");
+})();

@@ -14,7 +14,7 @@ $emOff = [string][char]2
 $cp1252 = [Text.Encoding]::GetEncoding(1252)
 
 function Esc([string]$s) { $s.Replace('&', '&amp;').Replace('<', '&lt;').Replace('>', '&gt;').Replace('"', '&quot;') }
-function Read-Src([string]$rel) { [regex]::Replace([IO.File]::ReadAllText((Join-Path $Root $rel), [Text.Encoding]::UTF8), '(?s)<!--new-design-->.*?<!--/new-design-->\s*', '') }
+function Read-Src([string]$rel) { [regex]::Replace([IO.File]::ReadAllText((Join-Path $Root $rel), [Text.Encoding]::UTF8), '(?s)<!--new-design-->.*?<!--/new-design-->\s*|<!--tg-channel-->.*?<!--/tg-channel-->\r?\n?', '') }
 # &#151; and friends decode to C1 controls; browsers read them as Windows-1252, so do we.
 function Dec([string]$s) {
   [regex]::Replace([Net.WebUtility]::HtmlDecode($s), '[\u0080-\u009F]', { param($m) $cp1252.GetString([byte[]]@([int][char]$m.Value[0])) })
@@ -347,6 +347,8 @@ function Write-Page([string]$file, [string]$title, [string]$desc, [string]$old, 
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap">
 <link rel="stylesheet" href="pearls.css?v=$cssV">
+<link rel="stylesheet" href="../telegram-channel.css?v=1">
+<script type="application/ld+json" data-tg-author>{"@context": "https://schema.org", "@type": "Person", "@id": "https://jfeldman777.github.io/books/#author", "name": "Яков Фельдман", "alternateName": ["Yakov Feldman", "Jacob Feldman"], "description": "Философ, создатель Теории уровней абстрактного интеллекта (ТУАИ), автор Telegram-канала «Инженер-философия».", "url": "https://jfeldman777.github.io/books/", "sameAs": ["https://t.me/tuai_school", "https://aromatic-keyboard-369.notion.site/22522db3cb0880f1a1fffd512d49ceba", "https://www.patreon.com/cw/jacobfeldman", "https://sponsr.ru/jfeldman/", "https://stihi.ru/avtor/yf", "https://www.youtube.com/c/JacobFeldman", "https://www.facebook.com/jacob.feldman", "https://vk.com/jfeldman777", "https://github.com/jfeldman777"]}</script>
 </head>
 <body>
 
@@ -370,6 +372,8 @@ function Write-Page([string]$file, [string]$title, [string]$desc, [string]$old, 
 </header>
 
 $body
+
+<!--tg-channel--><aside class="tg-channel" lang="ru" aria-label="Telegram-канал автора"><p class="tg-channel__p tg-channel__title"><strong>Инженер-философия | Яков Фельдман</strong></p><p class="tg-channel__p tg-channel__text">Инструменты для понимания и точных решений. Диалог, воспитание, выбор, стратегия.</p><p class="tg-channel__p tg-channel__cta"><a class="tg-channel__link" href="https://t.me/tuai_school" target="_blank" rel="me noopener">Подписаться на Telegram-канал</a></p></aside><!--/tg-channel-->
 
 <footer class="site-footer">
   <div class="wrap">

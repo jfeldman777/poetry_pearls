@@ -49,7 +49,7 @@ foreach ($a in $list) { $bySlug[$a.Slug] = $a }
 $raw = @{}
 function Get-Raw([string]$f) {
   $k = $f.ToLower()
-  if (-not $raw.ContainsKey($k)) { $raw[$k] = [IO.File]::ReadAllText((Join-Path $lectDir $f), [Text.Encoding]::UTF8) }
+  if (-not $raw.ContainsKey($k)) { $raw[$k] = [regex]::Replace([IO.File]::ReadAllText((Join-Path $lectDir $f), [Text.Encoding]::UTF8), '(?s)<!--tg-channel-->.*?<!--/tg-channel-->\r?\n?', '') }
   $raw[$k]
 }
 function Anchor-Rx([string]$name) { '(?i)<a\s[^>]*?\bname\s*=\s*"?' + [regex]::Escape($name) + '"?(?=[\s>])' }
@@ -303,6 +303,8 @@ function Page([string]$title, [string]$oldHref, [string]$main) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,500&display=swap">
 <link rel="stylesheet" href="pearls.css?v=17">
+<link rel="stylesheet" href="../telegram-channel.css?v=1">
+<script type="application/ld+json" data-tg-author>{"@context": "https://schema.org", "@type": "Person", "@id": "https://jfeldman777.github.io/books/#author", "name": "Яков Фельдман", "alternateName": ["Yakov Feldman", "Jacob Feldman"], "description": "Философ, создатель Теории уровней абстрактного интеллекта (ТУАИ), автор Telegram-канала «Инженер-философия».", "url": "https://jfeldman777.github.io/books/", "sameAs": ["https://t.me/tuai_school", "https://aromatic-keyboard-369.notion.site/22522db3cb0880f1a1fffd512d49ceba", "https://www.patreon.com/cw/jacobfeldman", "https://sponsr.ru/jfeldman/", "https://stihi.ru/avtor/yf", "https://www.youtube.com/c/JacobFeldman", "https://www.facebook.com/jacob.feldman", "https://vk.com/jfeldman777", "https://github.com/jfeldman777"]}</script>
 </head>
 <body>
 
@@ -328,6 +330,8 @@ function Page([string]$title, [string]$oldHref, [string]$main) {
 <main id="top">
 $main
 </main>
+
+<!--tg-channel--><aside class="tg-channel" lang="ru" aria-label="Telegram-канал автора"><p class="tg-channel__p tg-channel__title"><strong>Инженер-философия | Яков Фельдман</strong></p><p class="tg-channel__p tg-channel__text">Инструменты для понимания и точных решений. Диалог, воспитание, выбор, стратегия.</p><p class="tg-channel__p tg-channel__cta"><a class="tg-channel__link" href="https://t.me/tuai_school" target="_blank" rel="me noopener">Подписаться на Telegram-канал</a></p></aside><!--/tg-channel-->
 
 <footer class="site-footer">
   <div class="wrap">
