@@ -969,3 +969,12 @@
   document.head.appendChild(css);
   footer.insertAdjacentHTML('beforebegin', "<!--tg-channel--><aside class=\"tg-channel\" lang=\"ru\" aria-label=\"Telegram-канал автора\"><p class=\"tg-channel__p tg-channel__title\"><strong>Инженер-философия | Яков Фельдман</strong></p><p class=\"tg-channel__p tg-channel__text\">Инструменты для понимания и точных решений. Диалог, воспитание, выбор, стратегия.</p><p class=\"tg-channel__p tg-channel__cta\"><a class=\"tg-channel__link\" href=\"https://t.me/tuai_school\" target=\"_blank\" rel=\"me noopener\">Подписаться на Telegram-канал</a></p></aside><!--/tg-channel-->");
 })();
+
+// Visit counter for pages built without it.
+(function () {
+  if (document.querySelector('script[src$="/v-worlds/pulse.js"]')) return;
+  var s = document.createElement("script");
+  s.src = "https://jfeldman777.github.io/v-worlds/pulse.js";
+  s.defer = true;
+  document.head.appendChild(s);
+})();

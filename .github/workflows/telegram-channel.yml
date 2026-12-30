@@ -1,0 +1,45 @@
+name: Connect new pages to the Telegram channel
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: telegram-channel
+  cancel-in-progress: false
+
+jobs:
+  connect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Add the channel block, the visit counter and sitemap entries
+        run: node .github/telegram-channel.mjs
+      - name: Save and publish changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for try in 1 2 3; do
+            git add -A
+            git commit -m "Connect new pages to the Telegram channel and update the sitemap."
+            if git push origin HEAD:main; then break; fi
+            if [ $try = 3 ]; then exit 1; fi
+            git fetch --depth 1 origin main
+            git reset --hard FETCH_HEAD
+            node .github/telegram-channel.mjs
+            if [ -z "$(git status --porcelain)" ]; then exit 0; fi
+          done
+          sleep 5
+          curl -s -o /dev/null -w "pages build: %{http_code}\n" -X POST \
+            -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages/builds"
